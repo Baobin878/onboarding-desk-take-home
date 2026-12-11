@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from secrets import token_urlsafe
 from typing import Literal
+from urllib.parse import quote
 
 import httpx
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -37,8 +38,31 @@ class Plan(BaseModel):
     oldest_unclaimed: bool
 
 
-def unavailable() -> DeskError:
-    return DeskError(503, "agent_unavailable", "The assistant is unavailable. You can still use the case list.")
+def unavailable(message: str = "The assistant is unavailable. You can still use the case list.") -> DeskError:
+    return DeskError(503, "agent_unavailable", message)
+
+
+def provider_error(response: httpx.Response) -> DeskError:
+    """Map provider failures to actionable messages without returning its response body."""
+    if response.status_code == 429:
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        error = body.get("error") if isinstance(body, dict) else None
+        code = error.get("code") if isinstance(error, dict) else None
+        if code in ("insufficient_quota", "credit_balance_exhausted",
+                    "organization_spend_limit_exceeded", "project_spend_limit_exceeded"):
+            return unavailable("Your OpenAI API project has reached its quota or spending limit. Check billing and API limits on the OpenAI Platform.")
+        return unavailable("OpenAI is limiting requests. Wait a moment and try again.")
+
+    explanations = {
+        400: "OpenAI rejected the assistant request. Check that OPENAI_MODEL supports Structured Outputs.",
+        401: "OpenAI could not authenticate this request. Check the active API key and restart the backend after changing it.",
+        403: "OpenAI denied access. Check the project permissions for this API key and model.",
+        404: "OpenAI could not find the configured model. Check OPENAI_MODEL and your project's access to it.",
+    }
+    return unavailable(explanations.get(response.status_code, "OpenAI is temporarily unavailable. Try again shortly."))
 
 
 class OpenAIPlanner:
@@ -46,7 +70,7 @@ class OpenAIPlanner:
 
     def __init__(self, key: str):
         self.key = key
-        self.model = os.getenv("OPENAI_MODEL", "gpt-5-mini")
+        self.model = os.getenv("OPENAI_MODEL", "gpt-6.1-terra")
 
     async def __call__(self, message: str) -> dict:
         payload = {
@@ -65,9 +89,62 @@ class OpenAIPlanner:
                     for content in part.get("content", []):
                         if content["type"] == "output_text":
                             return json.loads(content["text"])
-        except (httpx.HTTPError, KeyError, TypeError, ValueError):
-            raise unavailable() from None
-        raise unavailable()
+        except httpx.HTTPStatusError as exc:
+            raise provider_error(exc.response) from None
+        except httpx.TimeoutException:
+            raise unavailable("OpenAI took too long to respond. Try again.") from None
+        except httpx.RequestError:
+            raise unavailable("The backend could not connect to OpenAI. Check your internet connection and try again.") from None
+        except (KeyError, TypeError, ValueError):
+            pass
+        raise unavailable("OpenAI did not return a usable assistant response. Try asking again.")
+
+
+class GeminiPlanner:
+    """Gemini classifies the prompt with the same schema used by OpenAI."""
+
+    def __init__(self, key: str):
+        self.key = key
+        self.model = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite")
+
+    async def __call__(self, message: str) -> dict:
+        model = quote(self.model, safe="")
+        payload = {
+            "systemInstruction": {"parts": [{"text": INSTRUCTIONS}]},
+            "contents": [{"role": "user", "parts": [{"text": message}]}],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "responseJsonSchema": Plan.model_json_schema(),
+            },
+        }
+        try:
+            async with httpx.AsyncClient(timeout=30, trust_env=False) as client:
+                response = await client.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                    headers={"x-goog-api-key": self.key}, json=payload,
+                )
+                response.raise_for_status()
+                candidate = response.json()["candidates"][0]
+                if candidate.get("finishReason") == "STOP":
+                    parts = candidate["content"]["parts"]
+                    answer = "".join(part.get("text", "") for part in parts if not part.get("thought"))
+                    return json.loads(answer)
+        except httpx.HTTPStatusError as exc:
+            messages = {
+                400: "Gemini rejected the request. Check GEMINI_API_KEY and GEMINI_MODEL.",
+                401: "Gemini could not authenticate the request. Check the API key in Google AI Studio.",
+                403: "Gemini denied access. Check the key's project and permissions in Google AI Studio.",
+                404: "Gemini could not find the configured model. Check GEMINI_MODEL and your project's access.",
+                429: "Your Gemini project has reached an API quota. Check usage in Google AI Studio and try again when the quota resets.",
+            }
+            raise unavailable(messages.get(exc.response.status_code, "Gemini is temporarily unavailable. Try again shortly.")) from None
+        except httpx.TimeoutException:
+            raise unavailable("Gemini took too long to respond. Try again.") from None
+        except httpx.RequestError:
+            raise unavailable("The backend could not connect to Gemini. Check your internet connection and try again.") from None
+        except (IndexError, KeyError, TypeError, ValueError):
+            pass
+        raise unavailable("Gemini did not return a usable assistant response. Try asking again.")
 
 
 @dataclass(frozen=True)
@@ -82,8 +159,14 @@ class Proposal:
 
 class Agent:
     def __init__(self):
-        key = os.getenv("OPENAI_API_KEY", "").strip()
-        self.model = OpenAIPlanner(key) if key else None
+        self.model = None
+        provider = os.getenv("AGENT_PROVIDER", "openai")
+        planners = {"openai": ("OPENAI_API_KEY", OpenAIPlanner), "gemini": ("GEMINI_API_KEY", GeminiPlanner)}
+        if provider in planners:
+            variable, planner = planners[provider]
+            key = os.getenv(variable, "").strip()
+            if key:
+                self.model = planner(key)
         self.pending: dict[str, Proposal] = {}
 
     async def plan(self, message: str) -> Plan:
@@ -91,8 +174,8 @@ class Agent:
             raise unavailable()
         # No CRM record or conversation history is appended to the input. Reject
         # pasted contact details, tax values and credentials before any model call.
-        if any(secret and secret in message for secret in
-               (os.getenv("CRM_TOKEN"), os.getenv("OPENAI_API_KEY"))):
+        secrets = (os.getenv(name, "").strip() for name in ("CRM_TOKEN", "OPENAI_API_KEY", "GEMINI_API_KEY"))
+        if any(secret and secret in message for secret in secrets):
             raise DeskError(400, "bad_request", "Remove credentials from your request.")
         sensitive = r"@|(?:\d[\s().+-]*){9,}|\d{3}[\s.-]+\d{4}\b|\d+\.\d+|%|\btax\b|\b(?:phone|email)\b"
         if re.search(sensitive, message, re.I):

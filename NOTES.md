@@ -19,7 +19,7 @@ The seven API routes, checklist, versioned writes, SQLite activity log, case lis
 
 ## Assistant
 
-The default OpenAI model is `gpt-5-mini`, using Structured Outputs to classify the request. A script stood in for the model when testing ambiguity, unsupported actions, privacy, malformed replies, cancellation, successful writes, and stale proposals. The browser walkthrough used a scripted planner, and the provider adapter was exercised with an offline HTTP transport. Live model interpretation and account access still need a demo run with a real key. The assistant may misunderstand a request, so the UI displays exactly which case and action will be submitted before confirmation.
+The default OpenAI model is `gpt-6.1-terra`. The optional Gemini provider defaults to `gemini-3.1-flash-lite` so the mock demo can run with a free-tier API key. Both use structured JSON output to classify the request. A scripted model covered ambiguity, unsupported actions, privacy, malformed replies, cancellation, successful writes, and stale proposals. Both providers were exercised with an offline HTTP transport. In a live browser test with Gemini, the assistant proposed claiming Corner Bowl Sushi (#00100442) and the claim succeeded after confirmation. The assistant may misunderstand a request, so the UI displays exactly which case and action will be submitted before confirmation.
 
 ## How AI was used
 

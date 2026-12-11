@@ -32,7 +32,7 @@ Claim and completion check the submitted version and send it in `If-Match`. A CR
 
 ## Assistant
 
-`POST /api/agent/message` takes `{message}` and returns `{answer, caseId?, proposal?}`. The OpenAI call receives the request text and a schema with a finite action list. There are no model tools. The server resolves the case, asks the operator to disambiguate multiple matches, and uses `Desk` to read the checklist or prepare a proposal. The model receives no CRM records, contact fields, raw tax text, or CRM credentials. The server screens request text for common pasted contact and tax details and configured secrets.
+`POST /api/agent/message` takes `{message}` and returns `{answer, caseId?, proposal?}`. The selected provider, OpenAI or Gemini, receives the request text and a schema with a finite action list. There are no model tools. The server resolves the case, asks the operator to disambiguate multiple matches, and uses `Desk` to read the checklist or prepare a proposal. The model receives no CRM records, contact fields, raw tax text, or CRM credentials. The server screens request text for common pasted contact and tax details and configured secrets.
 
 A proposal includes an opaque ID and a server-generated summary. The backend holds its operator, case, step, version, task ID, and five-minute expiry in memory. `POST /api/agent/confirm` or `/cancel` takes `{proposalId}` and the same operator header. The token is consumed before the first write call. Confirm uses the shared `Desk.write` path with the saved version. Cancel drops the token. The app uses the take-home's operator picker as its identity model.
 

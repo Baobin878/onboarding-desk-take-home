@@ -37,7 +37,9 @@ def client(crm, monkeypatch, tmp_path):
     crm.post("/_admin/reset").raise_for_status()
     monkeypatch.setenv("CRM_BASE_URL", str(crm.base_url).rstrip("/"))
     monkeypatch.setenv("CRM_TOKEN", TOKEN)
+    monkeypatch.delenv("AGENT_PROVIDER", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setenv("APP_NOW", NOW)
     monkeypatch.setenv("ACTIVITY_DB", str(tmp_path / "activity.db"))
     with TestClient(create_app()) as app:

@@ -47,15 +47,28 @@ def test_structured_request_and_reasoning_before_text(monkeypatch):
     assert call_planner(monkeypatch, handler) == plan
 
 
-@pytest.mark.parametrize("failure", ["refusal", "http_error", "timeout"])
-def test_provider_failures_are_safe_to_return_to_the_browser(monkeypatch, caplog, failure):
+@pytest.mark.parametrize(("failure", "status", "provider_code", "hint"), [
+    ("http_error", 401, "invalid_api_key", "authenticate"),
+    ("http_error", 403, "permission_denied", "permissions"),
+    ("http_error", 404, "model_not_found", "configured model"),
+    ("http_error", 429, "insufficient_quota", "billing"),
+    ("http_error", 429, "rate_limit_exceeded", "limiting requests"),
+    ("timeout", None, None, "too long"),
+    ("network", None, None, "could not connect"),
+    ("refusal", None, None, "usable assistant response"),
+])
+def test_provider_failures_are_safe_to_return_to_the_browser(
+    monkeypatch, caplog, failure, status, provider_code, hint,
+):
     caplog.set_level(logging.DEBUG)
 
     def handler(request):
         if failure == "timeout":
             raise httpx.ReadTimeout(KEY, request=request)
+        if failure == "network":
+            raise httpx.ConnectError(KEY, request=request)
         if failure == "http_error":
-            return httpx.Response(401, json={"error": {"message": KEY}})
+            return httpx.Response(status, json={"error": {"code": provider_code, "message": KEY}})
         refusal = {"type": "refusal", "refusal": KEY}
         return httpx.Response(200, json={"output": [{"type": "message", "content": [refusal]}]})
 
@@ -63,5 +76,5 @@ def test_provider_failures_are_safe_to_return_to_the_browser(monkeypatch, caplog
         call_planner(monkeypatch, handler)
     assert error.value.status == 503
     assert error.value.body["error"] == "agent_unavailable"
-    assert error.value.body["message"]
+    assert hint in error.value.body["message"]
     assert KEY not in str(error.value.body) + str(error.value) + caplog.text

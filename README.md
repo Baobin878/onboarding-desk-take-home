@@ -1,6 +1,6 @@
 # Onboarding Desk
 
-Onboarding Desk gives restaurant specialists a queue and an eight-step checklist over the supplied Pipeline CRM mock. The FastAPI backend owns the checklist rules, version checks, and SQLite activity log. The React frontend also includes an optional OpenAI assistant. The assignment and contracts are in [BRIEF.md](BRIEF.md), [openapi.yaml](openapi.yaml), and [mock-crm/API.md](mock-crm/API.md).
+Onboarding Desk gives restaurant specialists a queue and an eight-step checklist over the supplied Pipeline CRM mock. The FastAPI backend owns the checklist rules, version checks, and SQLite activity log. The React frontend also includes an optional assistant that supports OpenAI or Gemini. The assignment and contracts are in [BRIEF.md](BRIEF.md), [openapi.yaml](openapi.yaml), and [mock-crm/API.md](mock-crm/API.md).
 
 ## Set up
 
@@ -57,7 +57,16 @@ To build the frontend for review, run `npm run build --prefix frontend`, then `n
 
 ## Enable the assistant
 
-Set `OPENAI_API_KEY` in the backend process environment before starting it. The provider is OpenAI and `OPENAI_MODEL` defaults to `gpt-5-mini`. Use a model with Responses API Structured Outputs support if you override it. Keep the key on the server. The queue, checklist, and manual writes run with the assistant disabled when the key is absent.
+Choose a provider before starting the backend.
+
+| Provider | Environment | Optional model override |
+| --- | --- | --- |
+| OpenAI (default) | `OPENAI_API_KEY` and optional `AGENT_PROVIDER=openai` | `OPENAI_MODEL` defaults to `gpt-6.1-terra`. |
+| Gemini | `AGENT_PROVIDER=gemini` and `GEMINI_API_KEY` | `GEMINI_MODEL` defaults to `gemini-3.1-flash-lite`. |
+
+For a no-cost demo, create a key for a **Free Tier** project in [Google AI Studio](https://aistudio.google.com/api-keys) and leave billing disabled. The default Gemini model has a [free quota](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite). Use the supplied mock data for demos. Google may use prompts from the free tier to improve its products.
+
+Keep the key in the backend environment. Use a model with structured JSON output support if you override the default. A missing key for the chosen provider disables the assistant while the queue, checklist, and manual writes remain available.
 
 Try “Which unclaimed case is the oldest?”, “What is blocking 00100442?”, or “Claim the oldest unclaimed case.” Confirm or cancel a proposal explicitly.
 
@@ -68,6 +77,6 @@ Try “Which unclaimed case is the oldest?”, “What is blocking 00100442?”,
 npm run build --prefix frontend
 ```
 
-Pytest starts its own CRM processes on available ports with dedicated tokens, a fixed clock, and temporary databases. The test data includes 103 open cases and 203 tasks on one case. Assistant tests exercise proposal, confirmation, cancellation, limits, privacy, and conflicts with a scripted model. Separate HTTP transport tests verify the OpenAI request and response shape.
+Pytest starts its own CRM processes on available ports with dedicated tokens, a fixed clock, and temporary databases. The test data includes 103 open cases and 203 tasks on one case. Assistant tests exercise proposal, confirmation, cancellation, limits, privacy, and conflicts with a scripted model. Offline HTTP transport tests verify both providers' request and response shapes.
 
 See [DESIGN.md](DESIGN.md) for request flows and call counts and [NOTES.md](NOTES.md) for assumptions and verification.
