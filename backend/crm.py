@@ -39,7 +39,7 @@ class CRM:
         self.calls += 1
         try:
             response = await self.client.request(method, path, **options)
-            log.info("CRM %s %s status=%d calls=%d", method, path, response.status_code, self.calls)
+            log.info("CRM method=%s status=%d calls=%d", method, response.status_code, self.calls)
             if response.status_code == 504 and method == "PATCH":
                 raise unconfirmed()
             if response.status_code == 412:

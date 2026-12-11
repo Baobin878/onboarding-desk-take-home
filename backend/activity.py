@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 class Activity:
@@ -22,11 +22,12 @@ class Activity:
 
     def record(self, now: datetime, operator: str, action: str, case_id: str,
                before: dict | None, after: dict | None, error: str | None):
+        at = now.astimezone(timezone.utc).isoformat(timespec="microseconds")
         with self.db:
             self.db.execute(
                 """INSERT INTO activity (at, operator, action, case_id, before_json, after_json, error)
                    VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (now.isoformat(), operator, action, case_id, json.dumps(before), json.dumps(after), error),
+                (at, operator, action, case_id, json.dumps(before), json.dumps(after), error),
             )
 
     def page(self, case_id: str | None, page: int, size: int) -> dict:
@@ -35,7 +36,7 @@ class Activity:
         # Sequence breaks timestamp ties, especially when APP_NOW is fixed.
         result = self.db.execute(
             "SELECT id, at, operator, action, case_id, before_json, after_json, error FROM activity"
-            + where + " ORDER BY id DESC LIMIT ? OFFSET ?",
+            + where + " ORDER BY at DESC, id DESC LIMIT ? OFFSET ?",
             (*args, size, min((page - 1) * size, total)),
         )
         rows = [

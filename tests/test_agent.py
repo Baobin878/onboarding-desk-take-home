@@ -111,7 +111,7 @@ def test_model_can_recover_from_invalid_plan(client, cases):
 
 @pytest.mark.parametrize("message", [
     "Change the tax rate for Cafe 10", "Find owner@example.test", "Call +1 555 012 3456",
-    "Change it to 8.875%", "Look up integration-only-crm-secret",
+    "Change it to 8.875%", "Look up integration-only-crm-secret", "Find +1 555 0142",
 ])
 def test_pasted_sensitive_values_never_leave_the_server(client, message):
     response, calls = ask(client, message)
@@ -127,3 +127,19 @@ def test_untrusted_model_cannot_confirm_and_retries_are_bounded(client, crm):
     assert len(calls) == 2
     assert not response.json().get("proposal")
     assert crm.get("/_admin/writes").json()["writes"] == []
+
+
+def test_canceled_task_keeps_original_conflict_metadata(client, crm, cases):
+    case = cases["Long history"]
+    detail = client.get(f"/api/cases/{case['id']}").json()
+    task = detail["checklist"][5]["task"]
+    response, _ = ask(client, "Finish kickoff for Long history", plan("kickoff_held", "Long history"))
+    touched = crm.post("/_admin/touch", json={
+        "kind": "task", "id": task["id"], "set": {"status": "Canceled"},
+    }).json()
+    failure = confirm(client, response.json()["proposal"]["id"])
+    assert failure.status_code == 409
+    assert failure.json()["changedAt"] == touched["lastModifiedAt"]
+    assert failure.json()["changedBy"] == touched["lastModifiedBy"]["name"]
+    assert crm.get("/_admin/writes").json()["writes"] == []
+    assert client.get("/api/activity").json()["rows"][0]["error"] == "conflict"

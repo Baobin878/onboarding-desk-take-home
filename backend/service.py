@@ -110,6 +110,13 @@ class Desk:
             item = next(entry for entry in items if entry["key"] == key)
             if item["status"] == "UNKNOWN":
                 raise unavailable()
+            # A canceled task disappears from the checklist. It still carries
+            # the correct editor and timestamp for the operator's stale view.
+            if task_id is not None:
+                original = next((t for t in data["tasks"] or [] if t["id"] == task_id), None)
+                if original and original["version"] != version:
+                    before = {"status": original["status"]}
+                    raise conflict(original)
             if not item.get("task"):
                 raise DeskError(409, "no_task", "There is no matching task for this step.")
             task = next(t for t in data["tasks"] if t["id"] == item["task"]["id"])

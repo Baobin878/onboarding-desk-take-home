@@ -94,7 +94,8 @@ class Agent:
         if any(secret and secret in message for secret in
                (os.getenv("CRM_TOKEN"), os.getenv("OPENAI_API_KEY"))):
             raise DeskError(400, "bad_request", "Remove credentials from your request.")
-        if re.search(r"@|(?:\d[\s().+-]*){9,}|\d+\.\d+|%|\btax\b|\b(?:phone|email)\b", message, re.I):
+        sensitive = r"@|(?:\d[\s().+-]*){9,}|\d{3}[\s.-]+\d{4}\b|\d+\.\d+|%|\btax\b|\b(?:phone|email)\b"
+        if re.search(sensitive, message, re.I):
             return Plan(action="unsupported", target="", oldest_unclaimed=False)
         # A malformed plan gets one more attempt. Network errors are never retried.
         for _ in range(2):
