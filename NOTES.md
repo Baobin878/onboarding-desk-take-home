@@ -23,8 +23,10 @@ The default OpenAI model is `gpt-6.1-terra`. The optional Gemini provider defaul
 
 ## How AI was used
 
-Codex helped translate the brief into modules, implement the FastAPI and React code, and write and run tests. It checked the code against the brief and exercised the app in Chrome. The checks detected an audit ordering issue, a short phone format that bypassed the prompt guard, and a canceled task that lost its conflict metadata. Those cases now have regression tests. Review the code and add your own manual checks, changes, and demo observations before sharing these notes with the reviewers.
+I used Codex as a coding assistant to break down the brief, draft the FastAPI and React implementation, write and run tests, and troubleshoot the model integration. I made the final decisions about the design and scope, reviewed the code, and decided which changes to keep.
+
+I ran the app locally and verified in the browser that Gemini proposed claiming Corner Bowl Sushi and that the owner changed only after I clicked Confirm. The automated tests also cover issues found during review, including audit ordering, phone numbers in prompts, and conflicts when a task is canceled after a proposal is made.
 
 ## Time
 
-The implementation was built with Codex across two working sessions. Add your own active review, demo, and editing time after reviewing the submission.
+About six hours total, including implementation, code review, testing, and documentation.
