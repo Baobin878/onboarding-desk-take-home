@@ -9,10 +9,11 @@ import httpx
 from fastapi import FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, StrictInt
+from pydantic import BaseModel, Field, StrictInt
 from starlette.exceptions import HTTPException
 
 from .activity import Activity
+from .agent import Agent
 from .crm import CRM
 from .errors import DeskError
 from .service import Desk
@@ -26,6 +27,14 @@ class Version(BaseModel):
 
 class TaskVersion(Version):
     taskId: str | None = None
+
+
+class Message(BaseModel):
+    message: str = Field(min_length=1, max_length=1000)
+
+
+class Decision(BaseModel):
+    proposalId: str
 
 
 def create_app() -> FastAPI:
@@ -42,6 +51,7 @@ def create_app() -> FastAPI:
             timeout=5, trust_env=False,
         ) as client:
             app.state.crm = client
+            app.state.agent = Agent()
             app.state.activity = Activity(os.getenv("ACTIVITY_DB", "activity.sqlite3"))
             try:
                 yield
@@ -94,5 +104,26 @@ def create_app() -> FastAPI:
     @app.get("/api/activity")
     async def activity(caseId: str | None = None, page: int = Query(1, ge=1), size: int = Query(50, ge=1, le=100)):
         return app.state.activity.page(caseId, page, size)
+
+    @app.get("/api/agent/status")
+    async def agent_status():
+        return {"available": app.state.agent.model is not None}
+
+    @app.post("/api/agent/message")
+    async def agent_message(body: Message, operator: Operator = ""):
+        return await app.state.agent.message(desk(limit=10), operator.strip(), body.message.strip())
+
+    @app.post("/api/agent/confirm")
+    async def confirm(body: Decision, operator: Operator = ""):
+        service = desk(limit=10)
+        email = operator.strip()
+        proposal = app.state.agent.take(body.proposalId, email, service.now)
+        await service.write(proposal.case_id, email, proposal.version, proposal.key, proposal.task_id)
+        return {"answer": "Case claimed." if proposal.key is None else "Task completed.", "caseId": proposal.case_id}
+
+    @app.post("/api/agent/cancel")
+    async def cancel(body: Decision, operator: Operator = ""):
+        app.state.agent.take(body.proposalId, operator.strip(), desk().now)
+        return {"answer": "Canceled. No changes were made."}
 
     return app
