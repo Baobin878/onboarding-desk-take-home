@@ -8,11 +8,17 @@ from functools import partial
 import httpx
 import pytest
 
-from backend.agent import OpenAIPlanner
+from backend.agent import Agent, OpenAIPlanner
 from backend.errors import DeskError
 
 KEY = "test-only-planner-key"
 MESSAGE = "What is blocking 00100442?"
+
+
+def test_openai_remains_available_with_explicit_provider(monkeypatch):
+    monkeypatch.setenv("AGENT_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_API_KEY", KEY)
+    assert isinstance(Agent().model, OpenAIPlanner)
 
 
 def call_planner(monkeypatch, handler):

@@ -160,7 +160,7 @@ class Proposal:
 class Agent:
     def __init__(self):
         self.model = None
-        provider = os.getenv("AGENT_PROVIDER", "openai")
+        provider = os.getenv("AGENT_PROVIDER", "gemini")
         planners = {"openai": ("OPENAI_API_KEY", OpenAIPlanner), "gemini": ("GEMINI_API_KEY", GeminiPlanner)}
         if provider in planners:
             variable, planner = planners[provider]

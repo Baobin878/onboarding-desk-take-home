@@ -57,12 +57,12 @@ To build the frontend for review, run `npm run build --prefix frontend`, then `n
 
 ## Enable the assistant
 
-Choose a provider before starting the backend.
+The live demo used Gemini 3.1 Flash-Lite with a Google AI Studio free-tier key. Set the key in the backend environment before starting it.
 
 | Provider | Environment | Optional model override |
 | --- | --- | --- |
-| OpenAI (default) | `OPENAI_API_KEY` and optional `AGENT_PROVIDER=openai` | `OPENAI_MODEL` defaults to `gpt-6.1-terra`. |
-| Gemini | `AGENT_PROVIDER=gemini` and `GEMINI_API_KEY` | `GEMINI_MODEL` defaults to `gemini-3.1-flash-lite`. |
+| Gemini (default) | `GEMINI_API_KEY` and optional `AGENT_PROVIDER=gemini` | `GEMINI_MODEL` defaults to `gemini-3.1-flash-lite`. |
+| OpenAI | `AGENT_PROVIDER=openai` and `OPENAI_API_KEY` | `OPENAI_MODEL` defaults to `gpt-6.1-terra`. |
 
 For a no-cost demo, create a key for a **Free Tier** project in [Google AI Studio](https://aistudio.google.com/api-keys) and leave billing disabled. The default Gemini model has a [free quota](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite). Use the supplied mock data for demos. Google may use prompts from the free tier to improve its products.
 

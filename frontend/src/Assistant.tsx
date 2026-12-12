@@ -60,9 +60,8 @@ export default function Assistant({ operator, refresh }: Props) {
         <h3>Assistant unavailable</h3>
         <p>You can still browse cases, claim them, and complete tasks manually.</p>
         <details><summary>How to enable <ChevronDown size={14}/></summary>
-          <p>Set the API key for the selected provider in the backend environment, then restart it.
-            Gemini uses <code>AGENT_PROVIDER=gemini</code> and <code>GEMINI_API_KEY</code>.
-            OpenAI uses <code>OPENAI_API_KEY</code> by default.</p>
+          <p>Set <code>GEMINI_API_KEY</code> in the backend environment, then restart the backend.
+            For OpenAI, set <code>AGENT_PROVIDER=openai</code> and <code>OPENAI_API_KEY</code>.</p>
           <button className="link" onClick={() => setRevision(revision + 1)}>Check again</button>
         </details>
       </div> :

@@ -46,7 +46,7 @@ def test_gemini_proposes_and_waits_for_confirmation(client, crm, monkeypatch):
         }]})
 
     use_transport(monkeypatch, handle)
-    monkeypatch.setenv("AGENT_PROVIDER", "gemini")
+    monkeypatch.delenv("AGENT_PROVIDER", raising=False)
     monkeypatch.setenv("GEMINI_API_KEY", KEY)
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
     client.app.state.agent = Agent()
